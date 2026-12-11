@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operation Save Christmas – Y5-6 Christmas Escape Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #00003a; overflow: hidden;
+    font-family: "Source Sans 3", "Source Sans Pro", Arial, sans-serif; }
+  #viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; width: 1200px; height: 675px; transform-origin: center center;
+    overflow: hidden; background: #00003a; box-shadow: 0 0 40px rgba(0,0,0,.5); }
+  .slide { position: absolute; inset: 0; display: none; background-size: cover; background-position: center; }
+  .slide.active { display: block; animation: fade .5s ease; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .el { position: absolute; }
+  .el img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .text { color: #fff; font-weight: 700; line-height: 1.13; text-shadow: 0 2px 6px rgba(0,0,0,.45); }
+  .text.plain { font-weight: 400; }
+  .panel { border-radius: 18px; }
+  .video iframe { width: 100%; height: 100%; border: 0; border-radius: 6px; background: #000; }
+  .hotspot { cursor: pointer; background: transparent; border: 0; padding: 0; }
+  .hotspot:focus-visible { outline: 3px dashed #fff; }
+  .nav { width: 60px; height: 60px; border-radius: 50%; border: 0; cursor: pointer;
+    background: #696b74; color: #fff; font-size: 30px; line-height: 60px; text-align: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,.35); transition: transform .15s, background .15s; padding: 0; }
+  .nav:hover { transform: scale(1.1); background: #525fff; }
+  /* Popup */
+  #popup { position: fixed; inset: 0; background: rgba(0,0,40,.75); display: none;
+    align-items: center; justify-content: center; z-index: 1000; }
+  #popup.open { display: flex; }
+  #popupBox { position: relative; background: #fff; border-radius: 14px; padding: 30px 11px;
+    width: min(92vw, 1000px); max-height: 92vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #popupBox iframe { display: block; margin: 0 auto; max-width: 100%; border: 0; }
+  #popupBox iframe.full { width: 100%; height: min(75vh, 560px); }
+  #popupBox iframe.lock { width: 350px; height: 500px; }
+  #popupBox img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  #popupClose { position: absolute; top: 4px; right: 8px; border: 0; background: none; font-size: 30px;
+    cursor: pointer; color: #333; line-height: 1; }
+  #popupClose:hover { color: #e83030; }
+  /* Teacher tools */
+  #fs { position: fixed; top: 10px; right: 10px; z-index: 500; background: rgba(255,255,255,.15); color: #fff;
+    border: 1px solid rgba(255,255,255,.4); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 14px; }
+  #fs:hover { background: rgba(255,255,255,.3); }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+<button id="fs" title="Full screen">⛶ Full screen</button>
+<div id="popup" role="dialog" aria-modal="true">
+  <div id="popupBox"><button id="popupClose" aria-label="Close">&times;</button><div id="popupContent"></div></div>
+</div>
+
+<script>
+/* ==========================================================================
+   Operation Save Christmas — rebuilt from the original Genially (Dec 2020)
+   Every screen is described below. Positions are in pixels on a 1200×675
+   canvas, exactly as in the original. To edit the game, edit this data.
+   ========================================================================== */
+
+// Images are still hosted on Genially's servers. To make the game fully
+// independent, save each image into an "images" folder in your repo and
+// change IMG_BASE to "images/" (keeping the same file names).
+const IMG_BASE = "https://compressed-images.genially.com/img/5edd636dba3efa7bace523b6/";
+const img = f => IMG_BASE + f + "/format=webp";
+const POP_BASE = "https://compressed-images.genially.com/images/5edd636dba3efa7bace523b6/";
+
+const P = {
+  titleBg:   img("769aadd0-9544-4b67-bcca-98e25ca17119.jpeg"),
+  danceBg:   img("77ff5f3b-1f4b-4d6f-bea0-68b644b2eb5d.jpeg"),
+  trainBg:   img("a921ad77-34ae-4a1c-b788-3534a0cfacb3.jpeg"),
+  treeBg:    img("4e76cc83-1999-4745-bc25-ed0cbf08389e.jpeg"),
+  doorBg:    img("bd8ea365-b0e6-4118-83e7-84df3816be90.jpeg"),
+  horseBg:   img("9069f31a-50b3-45b4-b5d7-f1359e2a5d5d.jpeg"),
+  drawBg:    img("74fe18c3-fa0f-42ff-baf0-01a75f133d61.jpeg"),
+  endBg:     img("9097c554-7b47-40ce-9e33-ac1f7ab4731e.jpeg"),
+  elfNoEntry:   POP_BASE + "1607527074707-Bitm+elf+no+entry.png/format=webp",
+  elfNoEntry2:  POP_BASE + "1607527274534-Bitm+elf+no+entry.png/format=webp",
+  roomNoEntry:  POP_BASE + "1607527204667-Escape+room+no+entry.png/format=webp",
+  finalClue:    POP_BASE + "1607551650897-1607551650897.png/format=webp",
+};
+
+// The Christmas-market photo collage used on the "map" screens
+const COLLAGE = [
+  [512,298,696,427,"74fe18c3-fa0f-42ff-baf0-01a75f133d61.jpeg"],
+  [-84,517,300,168,"6310734e-ceb8-4396-a012-eb5d8ab2efaf.jpeg"],
+  [173,429,372,247,"a76c1d18-6bd2-4243-b476-d0791177fbc0.jpeg"],
+  [278,192,363,241,"d4c402b6-4bcf-4c16-8776-2c671437792f.jpeg"],
+  [549,-3,376,234,"4e76cc83-1999-4745-bc25-ed0cbf08389e.jpeg"],
+  [290,0,259,194,"5737857a-21bc-4ca5-8190-17f3ff1c351d.jpeg"],
+  [925,179,275,183,"c42f8404-bf1f-4df9-9611-7491b5fccb8b.jpeg"],
+  [0,174,324,156,"9069f31a-50b3-45b4-b5d7-f1359e2a5d5d.jpeg"],
+  [925,0,275,184,"9097c554-7b47-40ce-9e33-ac1f7ab4731e.jpeg"],
+  [0,0,290,174,"f83ffe2a-d7e3-4a98-bd17-2cacc527e079.jpeg"],
+  [0,330,300,231,"bd8ea365-b0e6-4118-83e7-84df3816be90.jpeg"],
+  [636,228,292,219,"b6c4d762-15fd-47ac-89c8-03e2628a6d01.jpeg"],
+  [925,362,275,183,"62d6f26b-1c56-4adf-948c-38b367135989.jpeg"],
+].map(([x,y,w,h,f]) => ({type:"image", x,y,w,h, src:img(f)}));
+
+// Popup contents
+const app   = id => ({kind:"iframe", src:"https://learningapps.org/watch?v="+id, cls:"full"});
+const drive = id => ({kind:"iframe", src:"https://drive.google.com/file/d/"+id+"/preview", cls:"full"});
+const lock  = id => ({kind:"iframe", src:"https://lockee.fr/o/"+id, cls:"lock"});
+const pic   = (src, w) => ({kind:"image", src, w});
+
+// Helpers for elements
+const next = (x,y,to) => ({type:"nav", x,y, dir:"next", to});
+const back = (x,y,to) => ({type:"nav", x,y, dir:"back", to});
+const go   = (x,y,w,h,to) => ({type:"hotspot", x,y,w,h, go:to});
+const pop  = (x,y,w,h,content) => ({type:"hotspot", x,y,w,h, popup:content});
+const text = (x,y,w,h,size,html,extra={}) => ({type:"text", x,y,w,h, size, html, ...extra});
+const yt   = (x,y,w,h,id) => ({type:"video", x,y,w,h, id});
+const TITLE = (y) => text(y===106?168:184, y, 864, 85, 75, "Operation Save Christmas");
+
+const SLIDES = {
+  intro: { bg: P.titleBg, els: [
+    TITLE(106),
+    {type:"panel", x:148, y:241, w:924, h:382, color:"#696B74", opacity:.55},
+    text(158,241,914,414,36,"December 23rd, a Christmas market somewhere in Europe. Santa has fallen out of his sleigh while out on a training run and hit his head. It's a disaster: he no longer speaks or understands English and thinks he is living in different periods throughout History! Mrs Claus and the elves are counting on you to find Santa but first you must find the serum that will help cure him. Hurry, it's nearly Christmas!", {plain:true}),
+    next(1130,605,"santa"),
+  ]},
+  santa: { bg: P.titleBg, els: [
+    TITLE(126), yt(311,264,500,296,"S_uqD2Gc6U0"),
+    back(25,605,"intro"), next(1130,605,"mrsclaus"),
+  ]},
+  mrsclaus: { bg: P.titleBg, els: [
+    TITLE(126), yt(287,267,500,296,"Y4_38YKypO8"),
+    back(0,605,"santa"), next(1130,605,"market1"),
+  ]},
+  // Market map 1: find the starting place (opens the Christmas vocabulary puzzle)
+  market1: { bg: "#ffffff", els: [
+    ...COLLAGE,
+    next(1107,601,"market2"),
+    pop(641,231,288,217, app("p54sgo0r520")),
+    text(6,3,568,41,36,"Look around for the starting place...", {plain:true}),
+    back(36,580,"mrsclaus"),
+  ]},
+  // Market map 2: the clue from the puzzle leads to the dance stage
+  market2: { bg: "#ffffff", els: [
+    ...COLLAGE,
+    go(311,494,216,181,"dance"),
+    back(36,571,"market1"),
+  ]},
+  dance: { bg: P.danceBg, els: [
+    yt(217,211,714,423,"PYf1_XWVXaw"),
+    text(191,0,867,206,60,"Watch the video and follow the dance moves but look carefully at the background"),
+    next(1090,422,"train"), back(25,418,"market2"),
+  ]},
+  train: { bg: P.trainBg, els: [
+    pop(70,448,216,105, app("pfv0bfqtc20")),
+    text(95,0,504,137,60,"Click on the front of the train"),
+    next(1082,338,"market3"), back(9,338,"dance"),
+  ]},
+  // Market map 3
+  market3: { bg: "#ffffff", els: [
+    ...COLLAGE,
+    pop(300,27,236,141, drive("1Dco5HsV1yD6wtcOM3fNkKLu5ElMx5bDP")),
+    go(572,22,321,183,"history"),
+    pop(626,451,104,172, pic(P.elfNoEntry,300)),
+    back(36,571,"train"),
+  ]},
+  history: { bg: P.treeBg, els: [
+    yt(350,190,500,296,"MhjS9VtumI8"),
+    text(21,0,504,138,40,"Watch carefully and then answer questions on the next page"),
+    next(1060,546,"tree"), back(53,546,"market3"),
+  ]},
+  tree: { bg: P.treeBg, els: [
+    pop(392,18,145,551, app("pziqgef8k20")),
+    text(0,1,504,69,60,"Click on the tree"),
+    next(1106,450,"market4"), back(36,448,"history"),
+  ]},
+  // Market map 4
+  market4: { bg: "#ffffff", els: [
+    ...COLLAGE,
+    go(42,355,216,181,"french"),
+    back(42,601,"tree"),
+  ]},
+  french: { bg: P.doorBg, els: [
+    {type:"image", x:0, y:-86, w:1211, h:932, src:P.doorBg},
+    {type:"panel", x:0, y:0, w:500, h:250, color:"#696B74", opacity:.65, radius:"0 0 18px 0"},
+    pop(702,544,88,141, drive("1hh83NLAehNj2_F_fUq-GPIN8SB26yqUW")),
+    text(626,488,277,41,36,"Click on the door", {color:"rgb(36,36,36)", shadow:false}),
+    text(0,0,501,251,55,"Help!! All of Santa's Christmas movies and songs are now in French...", {color:"rgb(232,48,48)", pad:"10px 16px"}),
+    next(1118,615,"market5"), back(58,625,"market4"),
+  ]},
+  // Market map 5
+  market5: { bg: "#ffffff", els: [
+    ...COLLAGE,
+    pop(0,189,288,141, app("pnh4er25j20")),
+    go(0,182,288,141,"horse"),
+    back(36,572,"french"),
+  ]},
+  horse: { bg: P.horseBg, els: [
+    pop(274,492,288,141, app("pnh4er25j20")),
+    text(58,363,504,69,60,"Click on the horse"),
+    next(1104,489,"market6"), back(57,492,"market5"),
+  ]},
+  // Market map 6: the final lock and the remaining clues
+  market6: { bg: "#ffffff", els: [
+    ...COLLAGE,
+    pop(0,189,288,141, app("pnh4er25j20")),
+    pop(934,200,257,141, pic(P.elfNoEntry2,300)),
+    pop(6,561,156,111, app("p2egbrcm220")),
+    pop(323,246,313,167, lock("BJrBmauf")),
+    pop(0,0,285,171, pic(P.roomNoEntry,354)),
+    next(1100,571,"draw"),
+    pop(946,22,254,162, pic(P.finalClue,677)),
+    back(24,561,"horse"),
+  ]},
+  draw: { bg: P.drawBg, els: [
+    text(0,0,763,205,45,"To find Santa, you need to draw his picture by following the instructions in this video then show your picture to your teacher:", {pad:"8px 14px"}),
+    yt(298,184,603,357,"VOvhsKGMJeg"),
+    next(1105,482,"end"), back(52,494,"market6"),
+  ]},
+  end: { bg: P.endBg, els: [
+    text(25,5,608,154,45,"Hooray, you've found Santa! Give him a mincepie and click to see if you've cured him."),
+    yt(350,190,500,296,"XloabtuyrNs"),
+  ]},
+};
+const ORDER = Object.keys(SLIDES);
+
+/* ---------------- Rendering ---------------- */
+const stage = document.getElementById("stage");
+const px = n => n + "px";
+const nodes = {};
+
+function place(el, e) {
+  el.style.left = px(e.x); el.style.top = px(e.y);
+  if (e.w) el.style.width = px(e.w);
+  if (e.h) el.style.height = px(e.h);
+}
+
+function build() {
+  ORDER.forEach(key => {
+    const s = SLIDES[key];
+    const div = document.createElement("section");
+    div.className = "slide"; div.dataset.key = key;
+    if (s.bg.startsWith("#")) div.style.background = s.bg;
+    else div.style.backgroundImage = `url("${s.bg}")`;
+    s.els.forEach((e, i) => {
+      let el;
+      if (e.type === "image") {
+        el = document.createElement("div"); el.className = "el";
+        el.innerHTML = `<img src="${e.src}" alt="" loading="lazy">`;
+      } else if (e.type === "panel") {
+        el = document.createElement("div"); el.className = "el panel";
+        el.style.background = e.color; el.style.opacity = e.opacity;
+        if (e.radius) el.style.borderRadius = e.radius;
+      } else if (e.type === "text") {
+        el = document.createElement("div"); el.className = "el text" + (e.plain ? " plain" : "");
+        el.style.fontSize = px(e.size); el.innerHTML = e.html;
+        if (e.color) el.style.color = e.color;
+        if (e.shadow === false) el.style.textShadow = "none";
+        if (e.pad) el.style.padding = e.pad;
+        el.style.height = "auto";
+      } else if (e.type === "video") {
+        el = document.createElement("div"); el.className = "el video"; el.dataset.yt = e.id;
+      } else if (e.type === "nav") {
+        el = document.createElement("button"); el.className = "el nav";
+        el.innerHTML = e.dir === "next" ? "&rarr;" : "&larr;";
+        el.setAttribute("aria-label", e.dir === "next" ? "Next" : "Back");
+        el.onclick = () => show(e.to);
+        e.w = e.h = 60;
+      } else if (e.type === "hotspot") {
+        el = document.createElement("button"); el.className = "el hotspot";
+        el.setAttribute("aria-label", "Clickable area");
+        el.onclick = () => e.go ? show(e.go) : openPopup(e.popup);
+      }
+      el.style.zIndex = i + 1;
+      place(el, e);
+      if (e.type === "text") el.style.height = "auto";
+      div.appendChild(el);
+    });
+    stage.appendChild(div);
+    nodes[key] = div;
+  });
+}
+
+let current = null;
+function show(key) {
+  if (current) {
+    nodes[current].classList.remove("active");
+    // stop any videos on the slide we're leaving
+    nodes[current].querySelectorAll(".video").forEach(v => v.innerHTML = "");
+  }
+  current = key;
+  const div = nodes[key];
+  div.querySelectorAll(".video").forEach(v => {
+    v.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.dataset.yt}?rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  });
+  div.classList.add("active");
+  // Remember the screen in the address bar (skipped where the browser doesn't allow it, e.g. previews)
+  try { if (location.hash.slice(1) !== key) history.replaceState(null, "", "#" + key); } catch (err) {}
+}
+
+/* ---------------- Popups ---------------- */
+const popup = document.getElementById("popup"), popupContent = document.getElementById("popupContent");
+function openPopup(c) {
+  if (c.kind === "iframe")
+    popupContent.innerHTML = `<iframe class="${c.cls}" src="${c.src}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  else
+    popupContent.innerHTML = `<img src="${c.src}" style="width:${c.w}px" alt="">`;
+  popup.classList.add("open");
+}
+function closePopup() { popup.classList.remove("open"); popupContent.innerHTML = ""; }
+document.getElementById("popupClose").onclick = closePopup;
+popup.addEventListener("click", ev => { if (ev.target === popup) closePopup(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closePopup(); });
+
+/* ---------------- Scaling & full screen ---------------- */
+function fit() {
+  const s = Math.min(innerWidth / 1200, innerHeight / 675);
+  stage.style.transform = `scale(${s})`;
+}
+addEventListener("resize", fit);
+document.getElementById("fs").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
+};
+
+build(); fit();
+const start = location.hash.slice(1);
+show(SLIDES[start] ? start : "intro");
+</script>
+</body>
+</html>
